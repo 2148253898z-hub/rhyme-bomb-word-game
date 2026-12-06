@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RHYME BOMB — Defuse it with a rhyme</title>
+<style>
+  :root { --bg:#14101d; --panel:#1f1830; --ink:#f5f0ff; --mut:#b9aed6; --acc:#ffb020;
+          --red:#ff4d5e; --green:#37d67a; --line:#3a2f57; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+  #app { width:100%; max-width:560px; background:var(--panel); border:1px solid var(--line);
+         border-radius:18px; padding:28px 24px 24px; box-shadow:0 18px 50px rgba(0,0,0,.5); text-align:center; }
+  h1 { font-size:2.1rem; letter-spacing:.04em; }
+  h1 .bomb { font-size:2.3rem; }
+  .tag { color:var(--acc); font-weight:700; letter-spacing:.14em; text-transform:uppercase; font-size:.8rem; margin:6px 0 2px; }
+  p.sub { color:var(--mut); line-height:1.55; margin:10px 0; }
+  .rules { text-align:left; background:#171226; border:1px solid var(--line); border-radius:12px;
+           padding:14px 16px; margin:16px 0; line-height:1.6; color:var(--mut); font-size:.95rem; }
+  .rules b { color:var(--ink); }
+  .rules li { margin-left:18px; margin-bottom:4px; }
+  button { cursor:pointer; border:none; border-radius:12px; font-weight:700; font-size:1rem;
+           padding:13px 22px; background:var(--acc); color:#241500; transition:transform .08s, filter .15s; }
+  button:hover { filter:brightness(1.1); } button:active { transform:scale(.97); }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); font-size:.9rem; padding:9px 14px; }
+  button:disabled { opacity:.4; cursor:default; }
+  .diff { display:flex; gap:8px; justify-content:center; margin:14px 0 6px; flex-wrap:wrap; }
+  .diff button { padding:10px 16px; font-size:.92rem; background:#2a2144; color:var(--ink); border:1px solid var(--line); }
+  .diff button.sel { background:var(--acc); color:#241500; border-color:var(--acc); }
+  .hidden { display:none !important; }
+
+  /* HUD */
+  .hud { display:flex; justify-content:space-between; gap:8px; margin-bottom:14px; font-size:.95rem; }
+  .hud .box { background:#171226; border:1px solid var(--line); border-radius:10px; padding:8px 10px; flex:1; }
+  .hud .lbl { display:block; font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; color:var(--mut); }
+  .hud .val { font-size:1.25rem; font-weight:800; }
+  .wires { font-size:1.25rem; letter-spacing:.1em; }
+  .wires .dead { opacity:.25; filter:grayscale(1); }
+
+  .target-label { color:var(--mut); font-size:.8rem; letter-spacing:.16em; text-transform:uppercase; }
+  #target { font-size:3rem; font-weight:900; letter-spacing:.06em; margin:6px 0 2px; text-transform:uppercase; }
+  #familyTag { color:var(--acc); font-size:.85rem; min-height:1.2em; }
+  .fuse-wrap { height:16px; background:#171226; border:1px solid var(--line); border-radius:99px;
+               overflow:hidden; margin:14px 0 4px; }
+  #fuseBar { height:100%; width:100%; background:linear-gradient(90deg,#37d67a,#ffb020,#ff4d5e);
+             background-size:560px 100%; background-position:right; transition:width .1s linear; }
+  #fuseBar.low { animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from { filter:brightness(1); } to { filter:brightness(1.7); } }
+  #timer { font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  #timer.low { color:var(--red); }
+
+  form { display:flex; gap:8px; margin:16px 0 8px; }
+  #guess { flex:1; padding:13px 14px; font-size:1.15rem; border-radius:12px; border:2px solid var(--line);
+           background:#171226; color:var(--ink); text-transform:uppercase; outline:none; min-width:0; }
+  #guess:focus { border-color:var(--acc); }
+  #msg { min-height:1.5em; font-weight:700; margin:6px 0; }
+  #msg.good { color:var(--green); } #msg.bad { color:var(--red); } #msg.info { color:var(--mut); }
+  .row { display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  #usedBox { margin-top:16px; text-align:left; }
+  #usedBox .lbl { font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--mut); }
+  #used { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { background:#2a2144; border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:.85rem; }
+  .chip.new { background:#123524; border-color:var(--green); color:var(--green); }
+  .shake { animation:shake .35s; }
+  @keyframes shake { 20%{transform:translateX(-7px)} 40%{transform:translateX(7px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+  .big { font-size:2rem; font-weight:900; margin:8px 0; }
+  .stats { display:flex; gap:8px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
+  .stats .box { background:#171226; border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .stats .val { font-size:1.4rem; font-weight:800; display:block; }
+  .stats .lbl { font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; color:var(--mut); }
+  footer { margin-top:18px; color:var(--mut); font-size:.78rem; line-height:1.5; }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ START SCREEN ============ -->
+  <section id="screen-start">
+    <h1><span class="bomb">💣</span> RHYME BOMB</h1>
+    <div class="tag">Defuse it with a rhyme</div>
+    <p class="sub">A bomb is ticking. Its screen shows a word. Type <b>any word that rhymes
+    with it</b> before the fuse burns out — and the bomb is defused.</p>
+    <ul class="rules">
+      <li><b>One rhyme defuses one bomb.</b> LIGHT → NIGHT, BRIGHT, KITE… any true rhyme counts.</li>
+      <li><b>Every bomb is faster.</b> The fuse shortens as your level rises. Long words + hot streaks = big points.</li>
+      <li><b>3 wires, 3 mistakes.</b> A wrong rhyme costs nothing but time; a bomb that explodes cuts one wire. Lose all three and it's over.</li>
+      <li><b>No repeats.</b> Each word works only once per game — your vocabulary is your ammo.</li>
+    </ul>
+    <div class="tag">Choose your fuse</div>
+    <div class="diff" id="diffRow">
+      <button data-diff="chill" type="button">😌 Chill · 15s</button>
+      <button data-diff="classic" type="button" class="sel">🔥 Classic · 10s</button>
+      <button data-diff="blitz" type="button">⚡ Blitz · 7s</button>
+    </div>
+    <button id="startBtn" type="button">▶ &nbsp;START DEFUSING</button>
+    <p class="sub" id="bestLine" style="margin-top:14px"></p>
+    <footer>211 words · 20 rhyme families · works fully offline — just open this file.</footer>
+  </section>
+
+  <!-- ============ GAME SCREEN ============ -->
+  <section id="screen-game" class="hidden">
+    <div class="hud">
+      <div class="box"><span class="lbl">Score</span><span class="val" id="score">0</span></div>
+      <div class="box"><span class="lbl">Streak</span><span class="val" id="streak">×1</span></div>
+      <div class="box"><span class="lbl">Level</span><span class="val" id="level">1</span></div>
+      <div class="box"><span class="lbl">Wires</span><span class="wires" id="wires">🟢🟢🟢</span></div>
+    </div>
+    <div class="target-label">Rhyme with…</div>
+    <div id="target">LIGHT</div>
+    <div id="familyTag"></div>
+    <div class="fuse-wrap"><div id="fuseBar"></div></div>
+    <div id="timer">10.0</div>
+    <form id="guessForm" autocomplete="off">
+      <input id="guess" type="text" placeholder="Type a rhyming word…" maxlength="16" autofocus>
+      <button type="submit">DEFUSE 💥</button>
+    </form>
+    <div id="msg" class="info">Type a rhyme, press Enter.</div>
+    <div class="row">
+      <button id="hintBtn" class="ghost" type="button">💡 Hint (<span id="hintsLeft">3</span> left)</button>
+      <button id="quitBtn" class="ghost" type="button">Give up</button>
+      <button id="muteBtn" class="ghost" type="button">🔊 Sound on</button>
+    </div>
+    <div id="usedBox">
+      <span class="lbl">Words already used</span>
+      <div id="used"></div>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER SCREEN ============ -->
+  <section id="screen-over" class="hidden">
+    <h1>💥 <span id="overTitle">BOOM.</span></h1>
+    <p class="sub" id="overLine">The last wire is gone.</p>
+    <div class="big">Score: <span id="finalScore">0</span></div>
+    <div class="stats">
+      <div class="box"><span class="val" id="stBombs">0</span><span class="lbl">Bombs defused</span></div>
+      <div class="box"><span class="val" id="stStreak">0</span><span class="lbl">Best streak</span></div>
+      <div class="box"><span class="val" id="stLevel">1</span><span class="lbl">Level reached</span></div>
+      <div class="box"><span class="val" id="stBest">0</span><span class="lbl">Best score</span></div>
+    </div>
+    <p class="sub" id="rankLine"></p>
+    <button id="againBtn" type="button">↻ &nbsp;PLAY AGAIN</button>
+    <div class="row"><button id="menuBtn" class="ghost" type="button">Back to menu</button></div>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   RHYME BOMB — pure game logic (no DOM in this section).
+   Kept DOM-free so the rules can be tested headlessly with node.
+   ===================================================================== */
+
+// 20 rhyme families. Every word in a family truly rhymes with every other.
+const RHYME_FAMILIES = [
+  { tag: "-AT",   words: ["cat","hat","bat","rat","mat","flat","chat","sat","fat","pat","brat","spat","splat"] },
+  { tag: "-IGHT/-ITE", words: ["light","night","right","bright","flight","slight","tight","fright","might","sight","white","kite","bite","quite","write","site"] },
+  { tag: "-AY",   words: ["day","play","say","way","stay","gray","pray","clay","tray","spray","bay","hay","may","ray","lay"] },
+  { tag: "-OP",   words: ["hop","top","stop","mop","pop","shop","drop","crop","flop","chop","prop"] },
+  { tag: "-ILL",  words: ["hill","bill","fill","will","still","chill","skill","pill","mill","drill","thrill","spill"] },
+  { tag: "-OCK",  words: ["rock","sock","lock","clock","block","dock","knock","flock","shock","stock"] },
+  { tag: "-AME",  words: ["game","name","same","flame","fame","frame","came","tame","shame","blame"] },
+  { tag: "-ELL",  words: ["bell","tell","sell","well","fell","smell","shell","spell","yell","dwell"] },
+  { tag: "-ING",  words: ["sing","ring","king","wing","thing","spring","swing","bring","sting","string"] },
+  { tag: "-AND",  words: ["hand","sand","land","band","stand","grand","brand","gland","plan","span"] },
+  { tag: "-ORE",  words: ["more","sore","bore","core","store","shore","wore","pour","four","floor"] },
+  { tag: "-UMP",  words: ["jump","bump","dump","pump","lump","stump","trump","plump"] },
+  { tag: "-ASH",  words: ["cash","dash","flash","trash","splash","crash","mash","rash","smash","stash"] },
+  { tag: "-EEP",  words: ["deep","sleep","keep","sheep","cheap","sweep","weep","creep","steep","jeep"] },
+  { tag: "-OWN",  words: ["town","down","brown","clown","crown","frown","gown","drown"] },
+  { tag: "-EAM",  words: ["dream","team","steam","cream","beam","stream","scream","gleam","seam"] },
+  { tag: "-OUT",  words: ["out","shout","about","doubt","trout","sprout","pout","scout","stout","clout"] },
+  { tag: "-AR",   words: ["car","star","far","bar","jar","scar","guitar","tar","mar","spar"] },
+  { tag: "-OON",  words: ["moon","soon","spoon","noon","boon","croon","swoon","balloon","typhoon"] },
+  { tag: "-AKE",  words: ["cake","lake","make","take","bake","snake","wake","fake","brake","shake"] },
+];
+const WORD_TO_FAMILY = {};
+RHYME_FAMILIES.forEach((f, i) => f.words.forEach(w => { WORD_TO_FAMILY[w] = i; }));
+const TOTAL_WORDS = RHYME_FAMILIES.reduce((n, f) => n + f.words.length, 0);
+const DIFFICULTY = { chill: 15, classic: 10, blitz: 7 };
+
+function familyOf(word) { return WORD_TO_FAMILY[(word || "").trim().toLowerCase()] ?? -1; }
+function streakMultiplier(streak) { return streak >= 5 ? 3 : streak >= 3 ? 2 : 1; }
+function pointsFor(wordLen, streak) { return wordLen * 10 * streakMultiplier(streak); }
+function fuseFor(baseFuse, level) { return Math.max(4, +(baseFuse - 0.4 * level).toFixed(1)); }
+function rankFor(score) {
+  if (score >= 1500) return "🏆 Bomb Squad Legend — the fuse fears YOU.";
+  if (score >= 900)  return "🥇 Master Defuser — cool wires, hot rhymes.";
+  if (score >= 500)  return "🥈 Solid Sapper — the bomb squad is watching you.";
+  if (score >= 200)  return "🥉 Apprentice — keep those rhymes coming.";
+  return "🎓 Rookie — every defuser starts with one good rhyme.";
+}
+
+function newGame(difficulty) {
+  const base = DIFFICULTY[difficulty] || DIFFICULTY.classic;
+  const s = { difficulty, baseFuse: base, score: 0, streak: 0, bestStreak: 0,
+              level: 0, defused: 0, wires: 3, hints: 3, used: new Set(),
+              target: "", timeLeft: base, over: false, lastPoints: 0 };
+  nextTarget(s);
+  return s;
+}
+function pickUnusedWord(s, familyIdx) {
+  const avail = RHYME_FAMILIES[familyIdx].words.filter(w => !s.used.has(w));
+  return avail.length ? avail[Math.floor(Math.random() * avail.length)] : null;
+}
+function nextTarget(s) {
+  // Any word not used yet can be the next target; reshuffle the deck when exhausted.
+  let pool = [];
+  RHYME_FAMILIES.forEach((f, i) => f.words.forEach(w => { if (!s.used.has(w)) pool.push(w); }));
+  if (!pool.length) { s.used.clear(); pool = RHYME_FAMILIES.flatMap(f => f.words); }
+  let w = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1) { while (w === s.target) w = pool[Math.floor(Math.random() * pool.length)]; }
+  s.target = w;
+  s.timeLeft = fuseFor(s.baseFuse, s.level);
+  return w;
+}
+function validateGuess(s, raw) {
+  const guess = (raw || "").trim().toLowerCase();
+  if (!guess)                 return { ok: false, reason: "empty",   text: "Type a word first!" };
+  if (guess === s.target)     return { ok: false, reason: "same",    text: "That's the bomb's own word — rhyme it, don't repeat it!" };
+  if (s.used.has(guess))      return { ok: false, reason: "used",    text: "Already used — your ammo is spent on that one." };
+  const f = familyOf(guess);
+  if (f === -1)               return { ok: false, reason: "unknown", text: "Not in the bomb's dictionary — try another rhyme." };
+  if (f !== familyOf(s.target)) return { ok: false, reason: "norhyme", text: "Close, but that doesn't rhyme with " + s.target.toUpperCase() + "." };
+  return { ok: true, guess, family: f };
+}
+function submitGuess(s, raw) {
+  if (s.over) return { ok: false, reason: "over" };
+  const v = validateGuess(s, raw);
+  if (!v.ok) return v;
+  const pts = pointsFor(v.guess.length, s.streak);
+  s.score += pts; s.lastPoints = pts;
+  s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak);
+  s.defused++; s.level = Math.floor(s.defused / 5);
+  s.used.add(s.target); s.used.add(v.guess);
+  const others = RHYME_FAMILIES[v.family].words
+    .filter(w => w !== s.target && w !== v.guess && !s.used.has(w))
+    .sort(() => Math.random() - 0.5).slice(0, 3);
+  const prev = s.target;
+  nextTarget(s);
+  return { ok: true, guess: v.guess, points: pts, streak: s.streak,
+           multiplier: streakMultiplier(s.streak - 1), prevTarget: prev, also: others };
+}
+function onTimeout(s) {
+  if (s.over) return { over: false };
+  s.wires--; s.streak = 0;
+  if (s.wires <= 0) { s.over = true; return { over: true, exploded: s.target }; }
+  const exploded = s.target;
+  s.used.add(exploded);
+  nextTarget(s);
+  return { over: false, exploded };
+}
+function useHint(s) {
+  if (s.over) return null;
+  if (s.hints <= 0) return { ok: false, text: "No hints left!" };
+  const fam = familyOf(s.target);
+  const cands = RHYME_FAMILIES[fam].words.filter(w => w !== s.target && !s.used.has(w));
+  if (!cands.length) return { ok: false, text: "No fresh rhyme to hint at — just guess!" };
+  s.hints--;
+  const w = cands[Math.floor(Math.random() * cands.length)];
+  return { ok: true, letter: w[0].toUpperCase(), hintsLeft: s.hints };
+}
+
+/* =====================================================================
+   DOM layer — only runs in a browser.
+   ===================================================================== */
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  let state = null, timerId = null, muted = false, difficulty = "classic";
+  let audioCtx = null;
+  function beep(freq, dur, type) {
+    if (muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* audio unavailable — game still works */ }
+  }
+  function show(id) { ["screen-start","screen-game","screen-over"].forEach(x => $(x).classList.toggle("hidden", x !== id)); }
+  function bestScore() { try { return +localStorage.getItem("rhymebomb_best") || 0; } catch (e) { return 0; } }
+  function saveBest(n) { try { if (n > bestScore()) localStorage.setItem("rhymebomb_best", String(n)); } catch (e) {} }
+  function render() {
+    $("score").textContent = state.score;
+    $("streak").textContent = "×" + streakMultiplier(state.streak);
+    $("level").textContent = state.level + 1;
+    $("wires").innerHTML = [0,1,2].map(i =>
+      i < state.wires ? "🟢" : "<span class='dead'>⚫</span>").join("");
+    $("target").textContent = state.target;
+    $("familyTag").textContent = "rhyme family " + RHYME_FAMILIES[familyOf(state.target)].tag +
+      " · " + state.defused + " defused";
+    $("hintsLeft").textContent = state.hints;
+    $("hintBtn").disabled = state.hints <= 0;
+    $("used").innerHTML = [...state.used].map(w =>
+      "<span class='chip'>" + w.toUpperCase() + "</span>").join("");
+    updateFuse();
+  }
+  function updateFuse() {
+    const pct = Math.max(0, state.timeLeft / fuseFor(state.baseFuse, state.level) * 100);
+    $("fuseBar").style.width = pct + "%";
+    $("timer").textContent = Math.max(0, state.timeLeft).toFixed(1);
+    const low = state.timeLeft <= 3;
+    $("timer").classList.toggle("low", low);
+    $("fuseBar").classList.toggle("low", low);
+  }
+  function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || "info"; }
+  function startTimer() {
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      state.timeLeft = +(state.timeLeft - 0.1).toFixed(2);
+      updateFuse();
+      if (state.timeLeft <= 0.2) beep(220, 0.08, "square");
+      if (state.timeLeft <= 0) {
+        const r = onTimeout(state);
+        if (r.over) { endGame(); return; }
+        beep(110, 0.5, "sawtooth");
+        setMsg("💥 " + r.exploded.toUpperCase() + " exploded! A wire is cut — " + state.wires + " left.", "bad");
+        $("app").classList.add("shake"); setTimeout(() => $("app").classList.remove("shake"), 400);
+        render();
+      }
+    }, 100);
+  }
+  function startGame() {
+    state = newGame(difficulty);
+    show("screen-game"); render();
+    setMsg("Type a rhyme, press Enter.", "info");
+    $("guess").value = ""; $("guess").focus();
+    startTimer();
+  }
+  function endGame() {
+    clearInterval(timerId);
+    state.over = true;
+    saveBest(state.score);
+    beep(90, 0.8, "sawtooth");
+    $("finalScore").textContent = state.score;
+    $("stBombs").textContent = state.defused;
+    $("stStreak").textContent = state.bestStreak;
+    $("stLevel").textContent = state.level + 1;
+    $("stBest").textContent = Math.max(bestScore(), state.score);
+    $("rankLine").textContent = rankFor(state.score);
+    $("overTitle").textContent = state.defused >= 10 ? "BOOM — but what a run!" : "BOOM.";
+    $("overLine").textContent = state.defused >= 10
+      ? "You defused " + state.defused + " bombs before the last wire went."
+      : "The last wire is gone. The rhyme book is still open, though.";
+    show("screen-over");
+  }
+  $("diffRow").addEventListener("click", e => {
+    const b = e.target.closest("button[data-diff]"); if (!b) return;
+    difficulty = b.dataset.diff;
+    document.querySelectorAll("#diffRow button").forEach(x => x.classList.toggle("sel", x === b));
+  });
+  $("startBtn").addEventListener("click", startGame);
+  $("againBtn").addEventListener("click", startGame);
+  $("menuBtn").addEventListener("click", () => { clearInterval(timerId); show("screen-start"); refreshBest(); });
+  $("quitBtn").addEventListener("click", () => { state.wires = 0; endGame(); });
+  $("muteBtn").addEventListener("click", e => { muted = !muted; e.target.textContent = muted ? "🔇 Muted" : "🔊 Sound on"; });
+  $("hintBtn").addEventListener("click", () => {
+    const h = useHint(state);
+    if (!h) return;
+    if (h.ok) { setMsg("💡 Try a rhyme starting with “" + h.letter + "”…", "info"); beep(660, 0.12); }
+    else setMsg(h.text, "bad");
+    render();
+    $("guess").focus();
+  });
+  $("guessForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const raw = $("guess").value;
+    const r = submitGuess(state, raw);
+    if (!r.ok) {
+      setMsg(r.text || "Try again.", "bad");
+      $("app").classList.add("shake"); setTimeout(() => $("app").classList.remove("shake"), 400);
+      beep(160, 0.15, "square");
+      $("guess").select();
+      return;
+    }
+    beep(880, 0.15); setTimeout(() => beep(1320, 0.2), 90);
+    let msg = "✅ " + r.guess.toUpperCase() + " rhymes with " + r.prevTarget.toUpperCase() +
+      "! +" + r.points + " pts" + (r.multiplier > 1 ? " (streak ×" + r.multiplier + ")" : "");
+    if (r.also.length) msg += " — also: " + r.also.map(w => w.toUpperCase()).join(", ");
+    setMsg(msg, "good");
+    $("guess").value = "";
+    render();
+    $("guess").focus();
+  });
+  function refreshBest() {
+    const b = bestScore();
+    $("bestLine").innerHTML = b > 0 ? "Your best score: <b>" + b + "</b> — can you beat it?" : "";
+  }
+  refreshBest();
+}
+</script>
+</body>
+</html>
